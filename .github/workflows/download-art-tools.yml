@@ -1,0 +1,76 @@
+name: Fetch pixel-art tools (Linux x86_64)
+
+on:
+  push:
+    branches:
+      - tools-bootstrap
+    paths:
+      - .github/workflows/download-art-tools.yml
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Prepare bundle folders
+        run: |
+          mkdir -p bundle/Pixelorama bundle/Tiled
+
+      - name: Download Pixelorama 1.2.4 (official release)
+        run: |
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/Orama-Interactive/Pixelorama/releases/download/v1.2.4/Pixelorama-Linux-64bit.tar.gz" \
+            --output /tmp/Pixelorama-Linux-64bit.tar.gz
+          echo "692473e44fe90ea02de49048343d6b3cb86749b7beb166286dbc3a308c568e0b  /tmp/Pixelorama-Linux-64bit.tar.gz" | sha256sum --check
+          tar -xzf /tmp/Pixelorama-Linux-64bit.tar.gz -C bundle/Pixelorama
+          echo "Pixelorama release archive contents:"
+          find bundle/Pixelorama -maxdepth 3 -type f -printf '%p (%s bytes)\n' | head -80
+
+      - name: Download Tiled 1.12.2 AppImage (official release)
+        run: |
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/mapeditor/tiled/releases/download/v1.12.2/Tiled-1.12.2_Linux_x86_64.AppImage" \
+            --output bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
+          echo "5e0edbff61314f41af3c72c21ec006b363cf12047cc9cfb5bbd63a98bca3721c  bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage" | sha256sum --check
+          chmod +x bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
+          file bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
+
+      - name: Add installation notes and checksums
+        run: |
+          cat > bundle/README-INSTALL.txt <<'EOF'
+          Pixel-art tools bundle for Linux x86_64
+
+          Pixelorama 1.2.4:
+          - Extracted official Linux 64-bit release in Pixelorama/
+          - Launch the Pixelorama executable found in that folder.
+
+          Tiled 1.12.2:
+          - Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
+          - Run with: chmod +x Tiled-1.12.2_Linux_x86_64.AppImage
+                       ./Tiled-1.12.2_Linux_x86_64.AppImage
+
+          Both original downloads were SHA-256 verified in GitHub Actions.
+          Official sources:
+          https://github.com/Orama-Interactive/Pixelorama/releases/tag/v1.2.4
+          https://github.com/mapeditor/tiled/releases/tag/v1.12.2
+          EOF
+          sha256sum bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage > bundle/SHA256SUMS.txt
+          sha256sum /tmp/Pixelorama-Linux-64bit.tar.gz >> bundle/SHA256SUMS.txt
+
+      - name: Create portable tools archive
+        run: |
+          cd bundle
+          zip -qr ../pixel-art-tools-linux-x86_64.zip .
+          cd ..
+          ls -lh pixel-art-tools-linux-x86_64.zip
+
+      - name: Upload bundle as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-art-tools-linux-x86_64
+          path: pixel-art-tools-linux-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
