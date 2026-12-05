@@ -1,0 +1,67 @@
+name: Fetch Krita (Linux x86_64)
+
+on:
+  push:
+    branches:
+      - tools-bootstrap
+    paths:
+      - .github/workflows/download-krita.yml
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Prepare bundle folder
+        run: mkdir -p bundle/Krita
+
+      - name: Download Krita 5.3.5 and KDE signature
+        run: |
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://download.kde.org/stable/krita/5.3.5/krita-5.3.5-x86_64.AppImage" \
+            --output bundle/Krita/krita-5.3.5-x86_64.AppImage
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://download.kde.org/stable/krita/5.3.5/krita-5.3.5-x86_64.AppImage.sig" \
+            --output /tmp/krita-5.3.5-x86_64.AppImage.sig
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://files.kde.org/krita/dmitry_kazakov.gpg" \
+            --output /tmp/krita-release-key.gpg
+
+      - name: Verify official KDE OpenPGP signature
+        run: |
+          gpg --batch --import /tmp/krita-release-key.gpg
+          gpg --batch --verify /tmp/krita-5.3.5-x86_64.AppImage.sig bundle/Krita/krita-5.3.5-x86_64.AppImage
+          chmod +x bundle/Krita/krita-5.3.5-x86_64.AppImage
+          file bundle/Krita/krita-5.3.5-x86_64.AppImage
+          sha256sum bundle/Krita/krita-5.3.5-x86_64.AppImage > bundle/SHA256SUMS.txt
+
+      - name: Add installation note
+        run: |
+          cat > bundle/README-INSTALL.txt <<'EOF'
+          Krita 5.3.5 for Linux x86_64
+          Official KDE AppImage.
+          OpenPGP signature verified using the official Krita signing key.
+          To run:
+            chmod +x krita-5.3.5-x86_64.AppImage
+            ./krita-5.3.5-x86_64.AppImage
+          Official source:
+          https://krita.org/en/download/
+          EOF
+
+      - name: Package Krita
+        run: |
+          cd bundle
+          zip -qr ../krita-5.3.5-linux-x86_64.zip .
+          cd ..
+          ls -lh krita-5.3.5-linux-x86_64.zip
+
+      - name: Upload Krita artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: krita-5.3.5-linux-x86_64
+          path: krita-5.3.5-linux-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
