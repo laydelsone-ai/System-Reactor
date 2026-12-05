@@ -13,11 +13,11 @@ permissions:
 jobs:
   download:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Prepare bundle folders
         run: |
-          mkdir -p bundle/Pixelorama bundle/Tiled
+          mkdir -p bundle/Pixelorama bundle/Tiled bundle/Krita
 
       - name: Download Pixelorama 1.2.4 (official release)
         run: |
@@ -38,6 +38,22 @@ jobs:
           chmod +x bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
           file bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
 
+      - name: Download and verify Krita 5.3.5 (official KDE AppImage)
+        run: |
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://download.kde.org/stable/krita/5.3.5/krita-5.3.5-x86_64.AppImage" \
+            --output bundle/Krita/krita-5.3.5-x86_64.AppImage
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://download.kde.org/stable/krita/5.3.5/krita-5.3.5-x86_64.AppImage.sig" \
+            --output /tmp/krita-5.3.5-x86_64.AppImage.sig
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://files.kde.org/krita/dmitry_kazakov.gpg" \
+            --output /tmp/krita-release-key.gpg
+          gpg --batch --import /tmp/krita-release-key.gpg
+          gpg --batch --verify /tmp/krita-5.3.5-x86_64.AppImage.sig bundle/Krita/krita-5.3.5-x86_64.AppImage
+          chmod +x bundle/Krita/krita-5.3.5-x86_64.AppImage
+          file bundle/Krita/krita-5.3.5-x86_64.AppImage
+
       - name: Add installation notes and checksums
         run: |
           cat > bundle/README-INSTALL.txt <<'EOF'
@@ -52,13 +68,20 @@ jobs:
           - Run with: chmod +x Tiled-1.12.2_Linux_x86_64.AppImage
                        ./Tiled-1.12.2_Linux_x86_64.AppImage
 
-          Both original downloads were SHA-256 verified in GitHub Actions.
+          Krita 5.3.5:
+          - Krita/krita-5.3.5-x86_64.AppImage
+          - Official KDE OpenPGP signature was checked before packaging.
+
+          Pixelorama and Tiled SHA-256 values were verified against official
+          GitHub release metadata. Krita was verified with its KDE GPG signature.
           Official sources:
           https://github.com/Orama-Interactive/Pixelorama/releases/tag/v1.2.4
           https://github.com/mapeditor/tiled/releases/tag/v1.12.2
+          https://krita.org/en/posts/2026/krita-5-3-5-released/
           EOF
           sha256sum bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage > bundle/SHA256SUMS.txt
           sha256sum /tmp/Pixelorama-Linux-64bit.tar.gz >> bundle/SHA256SUMS.txt
+          sha256sum bundle/Krita/krita-5.3.5-x86_64.AppImage >> bundle/SHA256SUMS.txt
 
       - name: Create portable tools archive
         run: |
