@@ -13,7 +13,7 @@ permissions:
 jobs:
   download:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Prepare bundle folders
         run: |
@@ -27,7 +27,7 @@ jobs:
           echo "692473e44fe90ea02de49048343d6b3cb86749b7beb166286dbc3a308c568e0b  /tmp/Pixelorama-Linux-64bit.tar.gz" | sha256sum --check
           tar -xzf /tmp/Pixelorama-Linux-64bit.tar.gz -C bundle/Pixelorama
           echo "Pixelorama release archive contents:"
-          find bundle/Pixelorama -maxdepth 3 -type f -printf '%p (%s bytes)\n' | head -80
+          find bundle/Pixelorama -maxdepth 3 -type f -printf '%p (%s bytes)\\n' | head -80
 
       - name: Download Tiled 1.12.2 AppImage (official release)
         run: |
@@ -50,6 +50,8 @@ jobs:
             "https://files.kde.org/krita/dmitry_kazakov.gpg" \
             --output /tmp/krita-release-key.gpg
           gpg --batch --import /tmp/krita-release-key.gpg
+          FPR="$(gpg --with-colons --fingerprint E9FB29E74ADEACC5E3035B8AB69EB4CF7468332F | awk -F: '$1=="fpr"{print $10; exit}')"
+          test "$FPR" = "E9FB29E74ADEACC5E3035B8AB69EB4CF7468332F"
           gpg --batch --verify /tmp/krita-5.3.5-x86_64.AppImage.sig bundle/Krita/krita-5.3.5-x86_64.AppImage
           chmod +x bundle/Krita/krita-5.3.5-x86_64.AppImage
           file bundle/Krita/krita-5.3.5-x86_64.AppImage
@@ -61,23 +63,23 @@ jobs:
 
           Pixelorama 1.2.4:
           - Extracted official Linux 64-bit release in Pixelorama/
-          - Launch the Pixelorama executable found in that folder.
+          - Launch Pixelorama.x86_64 from its folder.
 
           Tiled 1.12.2:
           - Tiled/Tiled-1.12.2_Linux_x86_64.AppImage
-          - Run with: chmod +x Tiled-1.12.2_Linux_x86_64.AppImage
-                       ./Tiled-1.12.2_Linux_x86_64.AppImage
 
           Krita 5.3.5:
           - Krita/krita-5.3.5-x86_64.AppImage
-          - Official KDE OpenPGP signature was checked before packaging.
+          - Official KDE OpenPGP signature verified with the published
+            Dmitry Kazakov key fingerprint:
+            E9FB29E74ADEACC5E3035B8AB69EB4CF7468332F
 
           Pixelorama and Tiled SHA-256 values were verified against official
           GitHub release metadata. Krita was verified with its KDE GPG signature.
           Official sources:
           https://github.com/Orama-Interactive/Pixelorama/releases/tag/v1.2.4
           https://github.com/mapeditor/tiled/releases/tag/v1.12.2
-          https://krita.org/en/posts/2026/krita-5-3-5-released/
+          https://download.kde.org/stable/krita/5.3.5/
           EOF
           sha256sum bundle/Tiled/Tiled-1.12.2_Linux_x86_64.AppImage > bundle/SHA256SUMS.txt
           sha256sum /tmp/Pixelorama-Linux-64bit.tar.gz >> bundle/SHA256SUMS.txt
@@ -93,7 +95,7 @@ jobs:
       - name: Upload bundle as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pixel-art-tools-linux-x86_64
+          name: pixel-art-tools-linux-x86_64-with-krita
           path: pixel-art-tools-linux-x86_64.zip
           if-no-files-found: error
           retention-days: 7
