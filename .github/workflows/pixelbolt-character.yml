@@ -1,0 +1,63 @@
+name: Pixelbolt — Character Walk
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-character-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout workbench branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Check source image
+        run: |
+          test -s pixelbolt-lab/source/hero-rest.png
+          file pixelbolt-lab/source/hero-rest.png
+
+      - name: Import the existing character and create the right walk
+        run: |
+          mkdir -p build/pixelbolt
+          npx --yes pixelbolt@0.26.0 import pixelbolt-lab/source/hero-rest.png \
+            --cutout pixelbolt-lab/cuts.json \
+            --name synthesis-one-hero \
+            --out build/pixelbolt/hero.poses.json
+
+      - name: Inspect all generated walk poses
+        run: |
+          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \
+            --view walks --out build/pixelbolt/walk-contact.png
+          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \
+            --motion walk-right --out build/pixelbolt/walk-motion-review.png
+
+      - name: Compile and export the sprite
+        run: |
+          npx --yes pixelbolt@0.26.0 compile build/pixelbolt/hero.poses.json \
+            --out build/pixelbolt/hero.pixel.json \
+            --metadata build/pixelbolt/hero.meta.json
+          npx --yes pixelbolt@0.26.0 render build/pixelbolt/hero.pixel.json \
+            --out build/pixelbolt/export --look
+          npx --yes pixelbolt@0.26.0 gif build/pixelbolt/hero.pixel.json \
+            --animation walk-right \
+            --out build/pixelbolt/walk-right.gif --scale 2
+
+      - name: Upload preview and editable sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthesis-one-character-pixelbolt
+          path: |
+            build/pixelbolt/**
+            pixelbolt-lab/cuts.json
+            pixelbolt-lab/source/hero-rest.png
+          if-no-files-found: error
+          retention-days: 30
