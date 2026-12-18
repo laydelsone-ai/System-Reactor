@@ -1,6 +1,8 @@
 name: Pixelbolt — Character Walk
 
 on:
+  push:
+    branches: [pixelbolt-workbench]
   workflow_dispatch:
 
 permissions:
@@ -18,40 +20,47 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
 
-      - name: Check source image
+      - name: Verify approved character source
         run: |
           test -s pixelbolt-lab/source/hero-rest.png
           file pixelbolt-lab/source/hero-rest.png
+          python - <<'PY'
+          import struct
+          p = "pixelbolt-lab/source/hero-rest.png"
+          with open(p, "rb") as f:
+              header = f.read(24)
+          assert header[:8] == b"\\x89PNG\\r\\n\\x1a\\n", "Source is not a PNG"
+          width, height = struct.unpack(">II", header[16:24])
+          assert (width, height) == (384, 512), (width, height)
+          print(f"Approved character source: {width}x{height}")
+          PY
 
-      - name: Import the existing character and create the right walk
+      - name: Import the official character and build the right-facing walk
         run: |
           mkdir -p build/pixelbolt
-          npx --yes pixelbolt@0.26.0 import pixelbolt-lab/source/hero-rest.png \
-            --cutout pixelbolt-lab/cuts.json \
-            --name synthesis-one-hero \
+          npx --yes pixelbolt@0.26.0 import pixelbolt-lab/source/hero-rest.png \\
+            --cutout pixelbolt-lab/cuts.json \\
+            --name synthesis-one-hero \\
             --out build/pixelbolt/hero.poses.json
 
-      - name: Inspect all generated walk poses
+      - name: Review walk phases and foot contact
         run: |
-          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \
+          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \\
             --view walks --out build/pixelbolt/walk-contact.png
-          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \
+          npx --yes pixelbolt@0.26.0 inspect build/pixelbolt/hero.poses.json \\
             --motion walk-right --out build/pixelbolt/walk-motion-review.png
 
-      - name: Compile and export the sprite
+      - name: Compile and export animation assets
         run: |
-          npx --yes pixelbolt@0.26.0 compile build/pixelbolt/hero.poses.json \
-            --out build/pixelbolt/hero.pixel.json \
+          npx --yes pixelbolt@0.26.0 compile build/pixelbolt/hero.poses.json \\
+            --out build/pixelbolt/hero.pixel.json \\
             --metadata build/pixelbolt/hero.meta.json
-          npx --yes pixelbolt@0.26.0 render build/pixelbolt/hero.pixel.json \
-            --out build/pixelbolt/export --look
-          npx --yes pixelbolt@0.26.0 gif build/pixelbolt/hero.pixel.json \
-            --animation walk-right \
-            --out build/pixelbolt/walk-right.gif --scale 2
+          npx --yes pixelbolt@0.26.0 validate build/pixelbolt/hero.pixel.json
+          npx --yes pixelbolt@0.26.0 render build/pixelbolt/hero.pixel.json \\
+            --out build/pixelbolt/export --look --gif --gif-scale 2
 
-      - name: Upload preview and editable sources
+      - name: Upload preview, reviews and editable source
         uses: actions/upload-artifact@v4
         with:
           name: synthesis-one-character-pixelbolt
