@@ -32,7 +32,7 @@ jobs:
           if not bounds:
               raise SystemExit("The approved character PNG is fully transparent")
           character = source.crop(bounds)
-          target_height = 256
+          target_height = 240
           target_width = round(character.width * target_height / character.height)
           if target_width > 256:
               raise SystemExit(f"Character crop is too wide: {target_width}px")
