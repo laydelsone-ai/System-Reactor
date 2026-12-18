@@ -43,7 +43,7 @@ jobs:
               dither=Image.Dither.NONE
           )
           output = indexed.convert("RGBA")
-          output.putalpha(scaled.getchannel("A"))
+          output.putalpha(character.getchannel("A").resize((target_width, target_height), Image.Resampling.NEAREST))
           output.save("build/pixelbolt/hero-input.png", optimize=True)
           print(f"Transparent character canvas: {target_width}x{target_height}; source crop: {bounds}")
           PY
