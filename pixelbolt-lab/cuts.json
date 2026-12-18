@@ -1,4 +1,8 @@
 {
+  "pivot": [
+    118,
+    255
+  ],
   "views": {
     "right": {
       "feet": [
@@ -14,10 +18,6 @@
           55,
           57
         ]
-      ],
-      "pivot": [
-        118,
-        255
       ],
       "mirror": false,
       "stride": 8,
