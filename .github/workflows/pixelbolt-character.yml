@@ -21,25 +21,36 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verify approved character source
+      - name: Prepare native-resolution Pixelbolt canvas
         run: |
-          test -s pixelbolt-lab/source/hero-rest.png
-          file pixelbolt-lab/source/hero-rest.png
+          python -m pip install --quiet pillow
+          mkdir -p build/pixelbolt
           python - <<'PY'
-          import struct
-          p = "pixelbolt-lab/source/hero-rest.png"
-          with open(p, "rb") as f:
-              header = f.read(24)
-          assert header[:8] == b"\x89PNG\r\n\x1a\n", "Source is not a PNG"
-          width, height = struct.unpack(">II", header[16:24])
-          assert (width, height) == (384, 512), (width, height)
-          print(f"Approved character source: {width}x{height}")
+          from PIL import Image
+          source = Image.open("pixelbolt-lab/source/hero-rest.png").convert("RGBA")
+          bounds = source.getchannel("A").getbbox()
+          if not bounds:
+              raise SystemExit("The approved character PNG is fully transparent")
+          character = source.crop(bounds)
+          target_height = 256
+          target_width = round(character.width * target_height / character.height)
+          if target_width > 256:
+              raise SystemExit(f"Character crop is too wide: {target_width}px")
+          scaled = character.resize((target_width, target_height), Image.Resampling.LANCZOS)
+          indexed = scaled.convert("RGB").quantize(
+              colors=48,
+              method=Image.Quantize.MEDIANCUT,
+              dither=Image.Dither.NONE
+          )
+          output = indexed.convert("RGBA")
+          output.putalpha(scaled.getchannel("A"))
+          output.save("build/pixelbolt/hero-input.png", optimize=True)
+          print(f"Transparent character canvas: {target_width}x{target_height}; source crop: {bounds}")
           PY
 
       - name: Import the official character and build the right-facing walk
         run: |
-          mkdir -p build/pixelbolt
-          npx --yes pixelbolt@0.26.0 import pixelbolt-lab/source/hero-rest.png \
+          npx --yes pixelbolt@0.26.0 import build/pixelbolt/hero-input.png \
             --cutout pixelbolt-lab/cuts.json \
             --name synthesis-one-hero \
             --out build/pixelbolt/hero.poses.json
