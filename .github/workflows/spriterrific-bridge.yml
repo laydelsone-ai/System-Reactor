@@ -1,0 +1,55 @@
+name: "Spriterrific bridge — character walk"
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "balance = free check; create_anchor = 30 credits; walk = 100 credits"
+        required: true
+        type: choice
+        default: balance
+        options:
+          - balance
+          - create_anchor
+          - walk
+      reference_job_id:
+        description: "Approved anchor job ID (required only for walk)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spriterrific-bridge
+  cancel-in-progress: false
+
+jobs:
+  spriterrific:
+    name: Run Spriterrific API
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Spriterrific bridge
+        env:
+          SPRITERRIFIC_API_KEY: ${{ secrets.SPRITERRIFIC_API_KEY }}
+          SPRITERRIFIC_OPERATION: ${{ inputs.operation }}
+          SPRITERRIFIC_REFERENCE_JOB_ID: ${{ inputs.reference_job_id }}
+        run: python scripts/spriterrific_bridge.py
+
+      - name: Upload result files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spriterrific-run-${{ github.run_number }}
+          path: spriterrific-runs/
+          if-no-files-found: ignore
+          retention-days: 30
