@@ -1,0 +1,76 @@
+name: Starter Character - 3D to 8-Direction Sprites
+
+on:
+  workflow_dispatch:
+    inputs:
+      animaciones:
+        description: "Animaciones que se renderizan (separadas por coma)"
+        required: true
+        default: "idle,walk,jog,sprint,stick"
+      frames:
+        description: "Fotogramas por dirección"
+        required: true
+        default: "8"
+      tam:
+        description: "Tamaño final de cada fotograma en píxeles"
+        required: true
+        default: "256"
+
+permissions:
+  contents: read
+
+jobs:
+  build-character:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ANIMS: "${{ inputs.animaciones || 'idle,walk,jog,sprint,stick' }}"
+      FRAMES: "${{ inputs.frames || '8' }}"
+      TAM: "${{ inputs.tam || '256' }}"
+      RENDER_SIZE: "128"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender and rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pip python3-venv
+          blender --background --factory-startup --python-expr "import bpy; print('BLENDER_VERSION=' + bpy.app.version_string)"
+
+      - name: Install sprite sheet assembler
+        run: |
+          python3 -m venv .venv-sprites
+          .venv-sprites/bin/python -m pip install "Pillow>=10,<13"
+
+      - name: Generate the rigged starter character and GLB
+        run: blender --background --factory-startup --python tools/create_starter_character.py
+
+      - name: Render all actions from eight directions
+        run: blender --background --factory-startup --python tools/render_sprites.py
+
+      - name: Assemble pixel-crisp sprite sheets
+        run: .venv-sprites/bin/python tools/assemble_sprites.py
+
+      - name: Verify GLB rig and animation clips
+        run: python3 tools/verify_character.py
+
+      - name: Verify output files
+        run: |
+          test -s modelo/personaje.glb
+          test -s build/personaje.blend
+          test -s sprites/manifest.json
+          find sprites -maxdepth 1 -name '*.png' -type f -size +0c -print
+          test "$(find sprites -maxdepth 1 -name '*.png' -type f | wc -l)" -ge 5
+
+      - name: Upload 3D model and sprite sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLaboratory-StarterCharacter-${{ github.run_id }}
+          path: |
+            modelo/personaje.glb
+            build/personaje.blend
+            sprites/**
+            build/frames/**
+          if-no-files-found: error
+          retention-days: 30
