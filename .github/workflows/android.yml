@@ -172,6 +172,57 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  build-starter-character:
+    if: github.event_name == 'pull_request' && github.head_ref == 'starter-character-pipeline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ANIMS: idle,walk,jog,sprint,stick
+      FRAMES: "8"
+      TAM: "256"
+      RENDER_SIZE: "128"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Python syntax
+        run: python3 -m py_compile tools/*.py
+
+      - name: Install Blender and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pip python3-venv
+          blender --background --factory-startup --python-expr "import bpy; print('BLENDER_VERSION=' + bpy.app.version_string)"
+
+      - name: Install sprite sheet assembler
+        run: |
+          python3 -m venv .venv-sprites
+          .venv-sprites/bin/python -m pip install "Pillow>=10,<13"
+
+      - name: Generate rigged starter character
+        run: blender --background --factory-startup --python tools/create_starter_character.py
+
+      - name: Render eight directions
+        run: blender --background --factory-startup --python tools/render_sprites.py
+
+      - name: Assemble pixel-art sprite sheets
+        run: .venv-sprites/bin/python tools/assemble_sprites.py
+
+      - name: Verify rig and animation clips in GLB
+        run: python3 tools/verify_character.py
+
+      - name: Upload character and sprite assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLaboratory-StarterCharacter-PR
+          path: |
+            modelo/personaje.glb
+            build/personaje.blend
+            sprites/**
+            build/frames/**
+          if-no-files-found: error
+          retention-days: 30
+
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: verify-and-build
