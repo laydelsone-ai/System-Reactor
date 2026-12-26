@@ -86,7 +86,7 @@ def bind(obj, bone_name, material):
     obj.parent = RIG
     obj.matrix_parent_inverse = RIG.matrix_world.inverted()
     for polygon in obj.data.polygons:
-        polygon.use_smooth = True
+        polygon.use_smooth = False
     return obj
 
 
