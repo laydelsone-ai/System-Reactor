@@ -191,7 +191,7 @@ jobs:
       - name: Install Blender and Python dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-pip python3-venv python3-numpy
+          sudo apt-get install -y blender python3-pip python3-venv python3-numpy libegl1 libgl1 libglx-mesa0 libgl1-mesa-dri xvfb
           blender --background --factory-startup --python-expr "import bpy, numpy; print('BLENDER_VERSION=' + bpy.app.version_string); print('NUMPY_VERSION=' + numpy.__version__)"
 
       - name: Install sprite sheet assembler
@@ -206,7 +206,7 @@ jobs:
 
       - name: Render eight directions
         run: |
-          blender --background --factory-startup --python tools/render_sprites.py 2>&1 | tee render-sprites.log
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender --background --factory-startup --python tools/render_sprites.py 2>&1 | tee render-sprites.log
           grep -q "OK sprite frame source:" render-sprites.log
 
       - name: Assemble pixel-art sprite sheets
