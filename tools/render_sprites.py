@@ -395,4 +395,9 @@ def main() -> int:
     return 0
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # bpy 4.2 puede provocar un segfault durante la finalización de Python en runners headless,
+    # después de haber guardado toda la salida. Salimos limpiamente tras vaciar los streams.
+    exit_code = main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(exit_code)
