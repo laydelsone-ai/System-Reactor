@@ -47,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lowpoly-sprite-render-\${{ github.ref }}
+  group: lowpoly-sprite-render-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -56,12 +56,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      MODEL_URL: \${{ inputs.modelo_url || 'https://lowpolycrate.com/api/v1/models/animated-villager-01.glb' }}
-      ANIMS: \${{ inputs.animaciones || 'idle,walk,walk_back,strafe_left,strafe_right,run,sprint,jump,slash,hit,death' }}
-      FRAMES: \${{ inputs.frames || '8' }}
-      PIXEL: \${{ inputs.pixel || '96' }}
-      COLORES: \${{ inputs.colores || '32' }}
-      PALO: \${{ github.event_name == 'workflow_dispatch' && inputs.palo == false && '0' || '1' }}
+      MODEL_URL: ${{ inputs.modelo_url || 'https://lowpolycrate.com/api/v1/models/animated-villager-01.glb' }}
+      ANIMS: ${{ inputs.animaciones || 'idle,walk,walk_back,strafe_left,strafe_right,run,sprint,jump,slash,hit,death' }}
+      FRAMES: ${{ inputs.frames || '8' }}
+      PIXEL: ${{ inputs.pixel || '96' }}
+      COLORES: ${{ inputs.colores || '32' }}
+      PALO: ${{ github.event_name == 'workflow_dispatch' && inputs.palo == false && '0' || '1' }}
       FPS: "10"
       RENDER_SAMPLES: "8"
       MODELO: "models/lowpolycrate_animated_villager.glb"
@@ -108,7 +108,7 @@ jobs:
       - name: Upload derived game assets (source GLB excluded)
         uses: actions/upload-artifact@v4
         with:
-          name: WorldLaboratory-LowPoly-Character-Sprites-\${{ github.run_number }}
+          name: WorldLaboratory-LowPoly-Character-Sprites-${{ github.run_number }}
           path: |
             assets/sprites/player/*.png
             assets/sprites/player/*.tres
