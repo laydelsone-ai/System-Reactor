@@ -1,0 +1,118 @@
+name: Low-Poly Character -> Pixel Sprites
+
+on:
+  workflow_dispatch:
+    inputs:
+      modelo_url:
+        description: "URL directa de un GLB riggeado (por defecto Animated Villager de LowPolyCrate)"
+        required: true
+        type: string
+        default: "https://lowpolycrate.com/api/v1/models/animated-villager-01.glb"
+      animaciones:
+        description: "Filtros separados por coma: idle,walk,walk_back,strafe_left,strafe_right,run,sprint,jump,slash,hit,death"
+        required: true
+        type: string
+        default: "idle,walk,walk_back,strafe_left,strafe_right,run,sprint,jump,slash,hit,death"
+      frames:
+        description: "Frames por direccion y animacion (2-24)"
+        required: true
+        type: string
+        default: "8"
+      pixel:
+        description: "Resolucion de cada frame (24-256, multiplo de 8)"
+        required: true
+        type: string
+        default: "96"
+      colores:
+        description: "Colores en la paleta compartida (2-256)"
+        required: true
+        type: string
+        default: "32"
+      palo:
+        description: "Adjuntar un palo a RightHand si existe"
+        required: true
+        type: boolean
+        default: true
+  push:
+    branches:
+      - "feature/lowpoly-character-sprite-pipeline"
+    paths:
+      - ".github/workflows/render-sprites.yml"
+      - "tools/render_sprites.py"
+      - "tools/glb_inspect.py"
+      - "tools/validate_sprite_output.py"
+      - "tests/python/test_character_pipeline.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowpoly-sprite-render-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Validate rig and render Godot sprite sheets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MODEL_URL: \${{ inputs.modelo_url || 'https://lowpolycrate.com/api/v1/models/animated-villager-01.glb' }}
+      ANIMS: \${{ inputs.animaciones || 'idle,walk,walk_back,strafe_left,strafe_right,run,sprint,jump,slash,hit,death' }}
+      FRAMES: \${{ inputs.frames || '8' }}
+      PIXEL: \${{ inputs.pixel || '96' }}
+      COLORES: \${{ inputs.colores || '32' }}
+      PALO: \${{ github.event_name == 'workflow_dispatch' && inputs.palo == false && '0' || '1' }}
+      FPS: "10"
+      RENDER_SAMPLES: "8"
+      MODELO: "models/lowpolycrate_animated_villager.glb"
+      SALIDA: "assets/sprites/player"
+      GODOT_RESOURCE_PREFIX: "res://assets/sprites/player/"
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Blender Python and image dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxrender1 libxi6 libxkbcommon0 libsm6 libxxf86vm1 libxfixes3 libgl1 libglib2.0-0
+          python -m pip install --upgrade pip
+          python -m pip install "bpy==4.2.0" "numpy<2" Pillow
+
+      - name: Test pipeline utilities
+        run: python -m unittest discover -s tests/python -p 'test_character_pipeline.py' -v
+
+      - name: Download free rigged LowPolyCrate character
+        run: |
+          mkdir -p models
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --user-agent "WorldLaboratorySpritePipeline/1.0" \
+            "$MODEL_URL" \
+            --output "$MODELO"
+          test -s "$MODELO"
+          ls -lh "$MODELO"
+
+      - name: Validate GLB skeleton and animation clips
+        run: python tools/glb_inspect.py "$MODELO" --min-animations 1
+
+      - name: Render eight directions and animation sheets
+        run: python tools/render_sprites.py
+
+      - name: Validate PNG sheets and Godot SpriteFrames
+        run: python tools/validate_sprite_output.py "$SALIDA"
+
+      - name: Upload derived game assets (source GLB excluded)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLaboratory-LowPoly-Character-Sprites-\${{ github.run_number }}
+          path: |
+            assets/sprites/player/*.png
+            assets/sprites/player/*.tres
+            assets/sprites/player/manifest.json
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 30
