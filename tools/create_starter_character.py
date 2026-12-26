@@ -160,10 +160,10 @@ rod("Stick_Grip", (.475, -.038, .79), (.465, -.038, .91), .030, "hand.R", M["lea
 
 # Every clip keys every deform bone at each sample, preventing stale poses from leaking between clips.
 def make_clip(name, frames, pose_fn, cyclic=True):
+    RIG.animation_data_create()
     for track in RIG.animation_data.nla_tracks:
         track.mute = True
     action = bpy.data.actions.new(name)
-    RIG.animation_data_create()
     RIG.animation_data.action = action
     for frame in frames:
         pose = pose_fn(frame)
