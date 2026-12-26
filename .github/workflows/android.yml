@@ -200,10 +200,14 @@ jobs:
           .venv-sprites/bin/python -m pip install "Pillow>=10,<13"
 
       - name: Generate rigged starter character
-        run: blender --background --factory-startup --python tools/create_starter_character.py
+        run: |
+          blender --background --factory-startup --python tools/create_starter_character.py 2>&1 | tee build-character.log
+          grep -q "OK GLB:" build-character.log
 
       - name: Render eight directions
-        run: blender --background --factory-startup --python tools/render_sprites.py
+        run: |
+          blender --background --factory-startup --python tools/render_sprites.py 2>&1 | tee render-sprites.log
+          grep -q "OK sprite frame source:" render-sprites.log
 
       - name: Assemble pixel-art sprite sheets
         run: .venv-sprites/bin/python tools/assemble_sprites.py
